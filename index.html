@@ -1041,17 +1041,39 @@
 
   /* 새로고침: 비밀번호를 아는 동안에만 다시 풀어 최신 상태로 바꾼다 */
   function refresh(silent){
-    if (!memPw) return Promise.resolve(false);
+    var pw = memPw;
+    if (!pw){
+      try { pw = localStorage.getItem(STORE_KEY); } catch(e){}
+      if (pw) memPw = pw;
+    }
+    if (!pw){
+      if (!silent) showLock("다시 잠금 해제해 주세요.");
+      return Promise.resolve(false);
+    }
     var btn = document.getElementById("refresh");
-    if (!silent){ btn.classList.add("busy"); btn.disabled = true; }
-    return unlockWith(memPw).then(function(res){
-      if (!silent){ btn.classList.remove("busy"); btn.disabled = false; }
+    var prevUpdated = current && current.updated_label ? current.updated_label : "";
+    if (!silent){
+      btn.classList.add("busy");
+      btn.disabled = true;
+      btn.textContent = "↻ 확인 중…";
+    }
+    return unlockWith(pw).then(function(res){
+      if (!silent){
+        btn.classList.remove("busy");
+        btn.disabled = false;
+      }
       if (res.data){
         document.getElementById("warn").hidden = true;
         current = res.data;
         render(res.data);
+        if (!silent){
+          var changed = res.data.updated_label && res.data.updated_label !== prevUpdated;
+          btn.textContent = changed ? "✓ 새 현황 반영!" : "✓ 최신 상태";
+          setTimeout(function(){ btn.textContent = "↻ 새로고침"; }, 1800);
+        }
         return true;
       }
+      if (!silent) btn.textContent = "↻ 새로고침";
       if (res.wrong){ showLock("비밀번호가 바뀌었어요. 다시 입력해 주세요."); return false; }
       document.getElementById("warn").hidden = false;
       return false;
